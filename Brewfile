@@ -101,6 +101,8 @@ cask "codex"
 cask "gcloud-cli"
 # 2D and 3D game engine
 cask "godot"
+# Speech to text application
+cask "handy"
 # Free and open-source media player
 cask "iina"
 # Terminal emulator as alternative to Apple's Terminal app
