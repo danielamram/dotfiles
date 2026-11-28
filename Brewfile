@@ -1,3 +1,5 @@
+tap "manaflow-ai/cmux"
+tap "saffsanity/sill"
 # Image format providing lossless and lossy compression for web images
 brew "webp"
 # Development kit for the Java programming language
@@ -94,6 +96,8 @@ cask "appcleaner"
 cask "betterdisplay"
 # Open source IDE for exploring and testing APIs
 cask "bruno"
+# Ghostty-based terminal with vertical tabs and notifications for AI coding agents
+cask "cmux"
 # OpenAI's coding agent that runs in your terminal
 cask "codex"
 # Set of tools to manage resources and applications hosted on Google Cloud
@@ -114,8 +118,12 @@ cask "raspberry-pi-imager"
 cask "raycast"
 # Screenshot measurement and annotation tool
 cask "shottr"
+# Streams windows to an iPhone or iPad with touch, Pencil and keyboard control
+cask "saffsanity/sill/sill", trusted: true
 # System monitor for the menu bar
 cask "stats"
+# Open-source BitTorrent client
+cask "transmission"
 # Multiplayer code editor
 cask "zed"
 uv "cli-anything-blender"
