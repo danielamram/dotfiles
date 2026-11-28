@@ -1,4 +1,3 @@
-tap "manaflow-ai/cmux"
 tap "saffsanity/sill"
 # Image format providing lossless and lossy compression for web images
 brew "webp"
@@ -96,8 +95,6 @@ cask "appcleaner"
 cask "betterdisplay"
 # Open source IDE for exploring and testing APIs
 cask "bruno"
-# Ghostty-based terminal with vertical tabs and notifications for AI coding agents
-cask "cmux"
 # OpenAI's coding agent that runs in your terminal
 cask "codex"
 # Set of tools to manage resources and applications hosted on Google Cloud
