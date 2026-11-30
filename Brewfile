@@ -1,3 +1,4 @@
+tap "crmne/tap"
 tap "saffsanity/sill"
 # Image format providing lossless and lossy compression for web images
 brew "webp"
@@ -123,6 +124,8 @@ cask "saffsanity/sill/sill", trusted: true
 cask "stats"
 # Open-source BitTorrent client
 cask "transmission"
+# Native WhatsApp client
+cask "crmne/tap/zapfast", trusted: true
 # Multiplayer code editor
 cask "zed"
 uv "cli-anything-blender"
