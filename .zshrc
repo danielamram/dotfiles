@@ -138,6 +138,11 @@ fi
 # Node.js configuration
 export NODE_OPTIONS="--max-old-space-size=4096"
 
+# OpenCode: don't load Claude Code / ~/.agents skills. With them, the system prompt is about
+# 16k tokens and changes every session, so the local Qwen server (qwen serve) can't reuse its cache.
+export OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1
+export OPENCODE_DISABLE_EXTERNAL_SKILLS=1
+
 # fzf (fuzzy finder)
 if (( $+commands[fzf] )); then
   source <(fzf --zsh)
