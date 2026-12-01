@@ -4,6 +4,8 @@
 export PATH="$HOME/bin:$PATH"
 export PATH="/usr/local/bin:/opt/homebrew/bin:/opt/homebrew/sbin:$PATH"
 export PATH="$HOME/.local/bin:$PATH"
+# Postgres client tools (psql, pg_dump); libpq is keg-only in Homebrew
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
 
 # pnpm
 export PNPM_HOME="/Users/daniel/Library/pnpm"
