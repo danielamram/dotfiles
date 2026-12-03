@@ -1,4 +1,5 @@
 tap "crmne/tap"
+tap "danielamram/tap", trusted: true
 tap "saffsanity/sill"
 # Image format providing lossless and lossy compression for web images
 brew "webp"
@@ -52,8 +53,6 @@ brew "lazygit"
 brew "libpq"
 # NCurses Disk Usage
 brew "ncdu"
-# Create, run, and share large language models (LLMs)
-brew "ollama"
 # Fast, disk space efficient package manager
 brew "pnpm"
 # PDF rendering library (based on the xpdf-3.0 code base)
@@ -128,8 +127,12 @@ cask "transmission"
 cask "crmne/tap/zapfast", trusted: true
 # Multiplayer code editor
 cask "zed"
+cargo "loops"
+cargo "tokmeter"
 uv "cli-anything-blender"
 uv "cli-anything-hub"
+uv "earshot[listen]", source: "git+https://github.com/Leonxlnx/earshot"
+uv "mlx-vlm"
 uv "osxphotos"
 uv "whatsapp-chat-exporter", with: ["iphone-backup-decrypt git+https://github.com/KnugiHK/iphone_backup_decrypt"]
 npm "corepack"
