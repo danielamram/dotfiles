@@ -100,6 +100,8 @@ cask "codex"
 # Set of tools to manage resources and applications hosted on Google Cloud
 cask "gcloud-cli"
 # 2D and 3D game engine
+# Drivers for DisplayLink docks, adapters and monitors
+cask "displaylink"
 cask "godot"
 # Speech to text application
 cask "handy"
