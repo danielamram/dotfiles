@@ -1,6 +1,9 @@
 tap "crmne/tap"
 tap "danielamram/tap", trusted: true
+tap "meta/fb", "https://github.com/meta/homebrew-fb.git"
 tap "saffsanity/sill"
+# Command-line tool for downloading APK files from various sources
+brew "apkeep"
 # Image format providing lossless and lossy compression for web images
 brew "webp"
 # Development kit for the Java programming language
@@ -13,6 +16,10 @@ brew "asc"
 brew "bat"
 # Resource monitor. C++ version and continuation of bashtop and bpytop
 brew "btop"
+# Multi-platform, multi-architecture disassembly framework
+brew "capstone"
+# Cross-platform make
+brew "cmake"
 # Powerful, clean, object-oriented scripting language
 brew "ruby", link: false
 # Dependency manager for Cocoa projects
@@ -53,6 +60,10 @@ brew "lazygit"
 brew "libpq"
 # NCurses Disk Usage
 brew "ncdu"
+# Small build system for use with gyp or CMake
+brew "ninja"
+# Package compiler and linker metadata toolkit
+brew "pkgconf"
 # Fast, disk space efficient package manager
 brew "pnpm"
 # PDF rendering library (based on the xpdf-3.0 code base)
@@ -87,6 +98,8 @@ brew "zsh-autosuggestions"
 brew "zsh-syntax-highlighting"
 # Enable Windows-like alt-tab
 cask "alt-tab"
+# Command-line tools for building and debugging Android apps
+cask "android-commandlinetools"
 # Android SDK component
 cask "android-platform-tools"
 # Application uninstaller
@@ -121,13 +134,16 @@ cask "shottr"
 cask "saffsanity/sill/sill", trusted: true
 # System monitor for the menu bar
 cask "stats"
+# JDK from the Eclipse Foundation (Adoptium)
+cask "temurin"
 # Open-source BitTorrent client
 cask "transmission"
 # Native WhatsApp client
 cask "crmne/tap/zapfast", trusted: true
 # Multiplayer code editor
 cask "zed"
-cargo "loops"
+# OpenJDK distribution from Azul
+cask "zulu@17"
 cargo "tokmeter"
 uv "cli-anything-blender"
 uv "cli-anything-hub"
