@@ -154,3 +154,7 @@ uv "mlx-vlm"
 uv "osxphotos"
 uv "whatsapp-chat-exporter", with: ["iphone-backup-decrypt git+https://github.com/KnugiHK/iphone_backup_decrypt"]
 npm "corepack"
+npm "nx"
+npm "openclaw"
+npm "tsx"
+npm "vercel"
