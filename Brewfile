@@ -12,6 +12,8 @@ brew "openjdk"
 brew "apktool"
 # Fast, lightweight CLI for App Store Connect
 brew "asc"
+# Official Amazon AWS command-line interface
+brew "awscli"
 # Clone of cat(1) with syntax highlighting and Git integration
 brew "bat"
 # Resource monitor. C++ version and continuation of bashtop and bpytop
@@ -152,7 +154,3 @@ uv "mlx-vlm"
 uv "osxphotos"
 uv "whatsapp-chat-exporter", with: ["iphone-backup-decrypt git+https://github.com/KnugiHK/iphone_backup_decrypt"]
 npm "corepack"
-npm "nx"
-npm "openclaw"
-npm "tsx"
-npm "vercel"
