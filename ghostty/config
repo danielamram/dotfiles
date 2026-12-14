@@ -1,0 +1,15 @@
+# Ghostty config (symlinked from ~/.config/ghostty/config)
+# All options: ghostty +show-config --default --docs
+
+# Option key acts as Alt (word jumps in zsh, Alt shortcuts in Claude Code)
+macos-option-as-alt = true
+
+# Reopen windows, tabs and splits after quitting
+window-save-state = always
+
+# Follow macOS light/dark mode
+theme = light:GitHub Light Default,dark:GitHub Dark Default
+
+# Slightly roomier window
+window-padding-x = 8
+window-padding-y = 6

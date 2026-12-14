@@ -114,6 +114,8 @@ cask "bruno"
 cask "codex"
 # Set of tools to manage resources and applications hosted on Google Cloud
 cask "gcloud-cli"
+# Terminal emulator that uses platform-native UI and GPU acceleration
+cask "ghostty"
 # 2D and 3D game engine
 cask "godot"
 # Speech to text application
