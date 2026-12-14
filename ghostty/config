@@ -29,6 +29,10 @@ mouse-hide-while-typing = true
 keybind = global:ctrl+alt+space=toggle_quick_terminal
 quick-terminal-position = top
 
+# cmd+v pastes text as usual; when the clipboard holds only an image, Ghostty
+# passes the key through so Claude Code can attach the image (like iTerm2).
+keybind = performable:cmd+v=paste_from_clipboard
+
 # --- SSH (the Pi has no xterm-ghostty terminfo) ---
 # Install Ghostty's terminfo on hosts you ssh to, and fall back to
 # xterm-256color where that fails
