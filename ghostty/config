@@ -12,8 +12,8 @@ window-padding-y = 6
 window-padding-balance = true
 macos-titlebar-style = tabs
 
-# Follow macOS light/dark mode
-theme = light:GitHub Light Default,dark:Dimmed Warm
+# Same colours as iTerm2, in light and dark mode
+theme = iTerm2 Mocha
 
 # --- Keyboard ---
 # Left Option acts as Alt (Claude Code alt shortcuts, word jumps in zsh);
