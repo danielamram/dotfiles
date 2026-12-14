@@ -1,15 +1,38 @@
 # Ghostty config (symlinked from ~/.config/ghostty/config)
 # All options: ghostty +show-config --default --docs
+# Reload after editing: cmd-shift-,
 
-# Option key acts as Alt (word jumps in zsh, Alt shortcuts in Claude Code)
-macos-option-as-alt = true
-
-# Reopen windows, tabs and splits after quitting
-window-save-state = always
+# --- Look (carried over from the iTerm2 profile) ---
+font-family = JetBrains Mono
+font-size = 16
+cursor-style = bar
+cursor-style-blink = true
+background-opacity = 0.96
+background-blur = true
+window-padding-x = 8
+window-padding-y = 6
+macos-titlebar-style = tabs
 
 # Follow macOS light/dark mode
 theme = light:GitHub Light Default,dark:GitHub Dark Default
 
-# Slightly roomier window
-window-padding-x = 8
-window-padding-y = 6
+# --- Keyboard ---
+# Left Option acts as Alt (Claude Code alt shortcuts, word jumps in zsh);
+# right Option still types special characters.
+macos-option-as-alt = left
+
+# Drop-down terminal from anywhere: ctrl+` (needs Accessibility permission)
+keybind = global:ctrl+grave_accent=toggle_quick_terminal
+quick-terminal-position = top
+
+# --- Claude Code sessions ---
+# Long sessions produce a lot of output: keep ~50 MB of scrollback per pane
+scrollback-limit = 50000000
+
+# Notify when a command that ran 30s+ finishes while the window is unfocused
+notify-on-command-finish = unfocused
+notify-on-command-finish-action = notify
+notify-on-command-finish-after = 30s
+
+# Reopen windows, tabs and splits after quitting
+window-save-state = always
