@@ -3,12 +3,9 @@
 # Reload after editing: cmd-shift-,
 
 # --- Look (carried over from the iTerm2 profile) ---
-font-family = JetBrains Mono
 font-size = 16
 cursor-style = bar
 cursor-style-blink = true
-background-opacity = 0.96
-background-blur = true
 window-padding-x = 8
 window-padding-y = 6
 macos-titlebar-style = tabs
