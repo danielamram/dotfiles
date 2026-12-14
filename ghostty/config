@@ -23,9 +23,10 @@ macos-option-as-alt = left
 # Hide the mouse pointer while typing
 mouse-hide-while-typing = true
 
-# Drop-down terminal from anywhere: ctrl+option+` (needs Accessibility permission).
-# Not plain ctrl+`: a global hotkey would steal Zed's terminal-panel toggle.
-keybind = global:ctrl+alt+grave_accent=toggle_quick_terminal
+# Drop-down terminal from anywhere: ctrl+option+Q (needs Accessibility permission).
+# Physical Q key, so it also works on the Hebrew layout. Avoids Zed (ctrl+`),
+# macOS input switching (option/ctrl+option+space) and Rectangle (ctrl+option+letters).
+keybind = global:ctrl+alt+KeyQ=toggle_quick_terminal
 quick-terminal-position = top
 
 # --- SSH (the Pi has no xterm-ghostty terminfo) ---
