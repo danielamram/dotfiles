@@ -21,9 +21,15 @@ theme = light:GitHub Light Default,dark:GitHub Dark Default
 # right Option still types special characters.
 macos-option-as-alt = left
 
-# Drop-down terminal from anywhere: ctrl+` (needs Accessibility permission)
-keybind = global:ctrl+grave_accent=toggle_quick_terminal
+# Drop-down terminal from anywhere: ctrl+option+` (needs Accessibility permission).
+# Not plain ctrl+`: a global hotkey would steal Zed's terminal-panel toggle.
+keybind = global:ctrl+alt+grave_accent=toggle_quick_terminal
 quick-terminal-position = top
+
+# --- SSH (the Pi has no xterm-ghostty terminfo) ---
+# Install Ghostty's terminfo on hosts you ssh to, and fall back to
+# xterm-256color where that fails
+shell-integration-features = ssh-env,ssh-terminfo
 
 # --- Claude Code sessions ---
 # Long sessions produce a lot of output: keep ~50 MB of scrollback per pane
