@@ -13,7 +13,7 @@ window-padding-balance = true
 macos-titlebar-style = tabs
 
 # Follow macOS light/dark mode
-theme = light:GitHub Light Default,dark:GitHub Dark Dimmed
+theme = light:GitHub Light Default,dark:Dimmed Warm
 
 # --- Keyboard ---
 # Left Option acts as Alt (Claude Code alt shortcuts, word jumps in zsh);
