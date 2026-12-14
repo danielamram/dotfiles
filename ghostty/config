@@ -19,6 +19,9 @@ theme = light:GitHub Light Default,dark:GitHub Dark Default
 # right Option still types special characters.
 macos-option-as-alt = left
 
+# Hide the mouse pointer while typing
+mouse-hide-while-typing = true
+
 # Drop-down terminal from anywhere: ctrl+option+` (needs Accessibility permission).
 # Not plain ctrl+`: a global hotkey would steal Zed's terminal-panel toggle.
 keybind = global:ctrl+alt+grave_accent=toggle_quick_terminal
