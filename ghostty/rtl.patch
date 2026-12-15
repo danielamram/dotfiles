@@ -1,0 +1,262 @@
+From c0cc5843fee6a26f91dadd443b4e5791d73e7904 Mon Sep 17 00:00:00 2001
+From: Daniel Amram <danielamram0@gmail.com>
+Date: Tue, 15 Dec 2026 11:30:25 +0200
+Subject: [PATCH] renderer: display-only RTL reordering per row
+
+Hebrew/Arabic runs are drawn right to left; numbers inside them keep
+their order; neutrals between RTL runs join them. Rows without RTL text
+take a fast path with no allocation.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_012bYXz3dRfSB5VofVhq26bU
+---
+ src/renderer.zig         |   1 +
+ src/renderer/bidi.zig    | 132 +++++++++++++++++++++++++++++++++++++++
+ src/renderer/generic.zig |  19 ++++--
+ 3 files changed, 147 insertions(+), 5 deletions(-)
+ create mode 100644 src/renderer/bidi.zig
+
+diff --git a/src/renderer.zig b/src/renderer.zig
+index b5ba2c3..b39a6a3 100644
+--- a/src/renderer.zig
++++ b/src/renderer.zig
+@@ -66,4 +66,5 @@ test {
+     _ = size;
+     _ = Thread;
+     _ = State;
++    _ = @import("renderer/bidi.zig");
+ }
+diff --git a/src/renderer/bidi.zig b/src/renderer/bidi.zig
+new file mode 100644
+index 0000000..eb9e4c7
+--- /dev/null
++++ b/src/renderer/bidi.zig
+@@ -0,0 +1,132 @@
++//! Display-only bidirectional reordering for one terminal row.
++//!
++//! The terminal grid stays in logical order; this only computes where each
++//! cell should be drawn so right-to-left text (Hebrew, Arabic) reads
++//! correctly. It is a simplified Unicode Bidi Algorithm with a left-to-right
++//! base direction: strong RTL letters get level 1, digits inside RTL text get
++//! level 2 (so numbers keep their own order), neutrals between two RTL runs
++//! join them, and everything else stays at level 0.
++const std = @import("std");
++const terminal = @import("../terminal/main.zig");
++
++const Cell = terminal.page.Cell;
++const X = terminal.size.CellCountInt;
++
++const Class = enum { l, r, en, n };
++
++fn isRtl(cp: u21) bool {
++    return (cp >= 0x0590 and cp <= 0x08FF) or
++        (cp >= 0xFB1D and cp <= 0xFDFF) or
++        (cp >= 0xFE70 and cp <= 0xFEFF) or
++        (cp >= 0x10800 and cp <= 0x10FFF) or
++        (cp >= 0x1E800 and cp <= 0x1EFFF);
++}
++
++fn isNeutral(cp: u21) bool {
++    if (cp == 0) return true;
++    if (cp < 0x80) return !std.ascii.isAlphanumeric(@intCast(cp));
++    return (cp >= 0x00A0 and cp <= 0x00BF) or
++        (cp >= 0x2000 and cp <= 0x2BFF) or
++        (cp >= 0x3000 and cp <= 0x303F);
++}
++
++fn classify(cell: Cell) Class {
++    // Wide cells and their spacers must never be split or reversed.
++    if (cell.wide != .narrow) return .l;
++    const cp = cell.codepoint();
++    if (cp >= '0' and cp <= '9') return .en;
++    if (isRtl(cp)) return .r;
++    if (isNeutral(cp)) return .n;
++    return .l;
++}
++
++/// Returns the visual column of each logical column (caller frees), or
++/// null when the row has no RTL text.
++pub fn visualMap(
++    alloc: std.mem.Allocator,
++    cells: []const Cell,
++) !?[]X {
++    const len = cells.len;
++    var has_rtl = false;
++    for (cells) |c| if (c.wide == .narrow and isRtl(c.codepoint())) {
++        has_rtl = true;
++        break;
++    };
++    if (!has_rtl) return null;
++
++    const levels = try alloc.alloc(u8, len);
++    defer alloc.free(levels);
++
++    // Strong and number levels. 255 marks a neutral, resolved below.
++    var prev_strong: Class = .l;
++    for (cells, 0..) |c, i| {
++        switch (classify(c)) {
++            .l => {
++                levels[i] = 0;
++                prev_strong = .l;
++            },
++            .r => {
++                levels[i] = 1;
++                prev_strong = .r;
++            },
++            .en => levels[i] = if (prev_strong == .r) 2 else 0,
++            .n => levels[i] = 255,
++        }
++    }
++
++    // Neutrals take level 1 only between two RTL sides (numbers in RTL
++    // text count as RTL); the row edges count as LTR.
++    var i: usize = 0;
++    while (i < len) {
++        if (levels[i] != 255) {
++            i += 1;
++            continue;
++        }
++        var j = i;
++        while (j < len and levels[j] == 255) j += 1;
++        const before_rtl = i > 0 and levels[i - 1] >= 1;
++        const after_rtl = j < len and levels[j] >= 1;
++        const lvl: u8 = if (before_rtl and after_rtl) 1 else 0;
++        @memset(levels[i..j], lvl);
++        i = j;
++    }
++
++    // Reverse every run at level >= 2, then every run at level >= 1.
++    const order = try alloc.alloc(X, len);
++    defer alloc.free(order);
++    for (order, 0..) |*o, k| o.* = @intCast(k);
++    var lvl: u8 = 2;
++    while (lvl >= 1) : (lvl -= 1) {
++        i = 0;
++        while (i < len) {
++            if (levels[i] < lvl) {
++                i += 1;
++                continue;
++            }
++            var j = i;
++            while (j < len and levels[j] >= lvl) j += 1;
++            std.mem.reverse(X, order[i..j]);
++            i = j;
++        }
++    }
++
++    const out = try alloc.alloc(X, len);
++    for (order, 0..) |logical, visual| out[logical] = @intCast(visual);
++    return out;
++}
++
++test "hebrew words reverse, latin and numbers keep order" {
++    const testing = std.testing;
++    const str = "ab \u{05E9}\u{05DC} 12 \u{05DD} cd";
++    var cells: [32]Cell = undefined;
++    var n: usize = 0;
++    var it = (try std.unicode.Utf8View.init(str)).iterator();
++    while (it.nextCodepoint()) |cp| : (n += 1) cells[n] = .init(cp);
++
++    const out = (try visualMap(testing.allocator, cells[0..n])).?;
++    defer testing.allocator.free(out);
++    // logical: a b _ ש ל _ 1 2 _ ם _ c d
++    // visual:  a b _ ם _ 1 2 _ ל ש _ c d
++    const want = [_]X{ 0, 1, 2, 9, 8, 7, 5, 6, 4, 3, 10, 11, 12 };
++    try testing.expectEqualSlices(X, &want, out);
++}
+diff --git a/src/renderer/generic.zig b/src/renderer/generic.zig
+index df70aa3..998dae2 100644
+--- a/src/renderer/generic.zig
++++ b/src/renderer/generic.zig
+@@ -14,6 +14,7 @@ const math = @import("../math.zig");
+ const Surface = @import("../Surface.zig");
+ const link = @import("link.zig");
+ const cellpkg = @import("cell.zig");
++const bidi = @import("bidi.zig");
+ const noMinContrast = cellpkg.noMinContrast;
+ const constraintWidth = cellpkg.constraintWidth;
+ const isCovering = cellpkg.isCovering;
+@@ -2985,6 +2986,11 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+                 },
+             };
+             run_iter_opts.applyBreakConfig(self.config.font_shaping_break);
++
++            // Visual column for each logical column, so RTL text is drawn
++            // right to left. Null when the row has no RTL text.
++            const vmap = try bidi.visualMap(self.alloc, cells_raw[0..cells_len]);
++            defer if (vmap) |m| self.alloc.free(m);
+             var run_iter = self.font_shaper.runIterator(run_iter_opts);
+             var shaper_run: ?font.shape.TextRun = try run_iter.next(self.alloc);
+             var shaper_cells: ?[]const font.shape.Cell = null;
+@@ -3058,6 +3064,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+                 }
+ 
+                 const wide = cell.wide;
++                const vx: terminal.size.CellCountInt = if (vmap) |m| m[x] else @intCast(x);
+                 const style: terminal.Style = if (cell.hasStyling())
+                     managed_style.*
+                 else
+@@ -3225,7 +3232,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+                         break :bg_alpha 0;
+                     };
+ 
+-                    self.cells.bgCell(y, x).* = .{
++                    self.cells.bgCell(y, vx).* = .{
+                         rgb.r, rgb.g, rgb.b, bg_alpha,
+                     };
+                 }
+@@ -3262,7 +3269,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+                 // This improves readability when a colored underline is used
+                 // which intersects parts of the text (descenders).
+                 if (underline != .none) self.addUnderline(
+-                    @intCast(x),
++                    vx,
+                     @intCast(y),
+                     underline,
+                     style.underlineColor(&state.colors.palette) orelse fg,
+@@ -3274,7 +3281,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+                     );
+                 };
+ 
+-                if (style.flags.overline) self.addOverline(@intCast(x), @intCast(y), fg, alpha) catch |err| {
++                if (style.flags.overline) self.addOverline(vx, @intCast(y), fg, alpha) catch |err| {
+                     log.warn(
+                         "error adding overline to cell, will be invalid x={} y={}, err={}",
+                         .{ x, y, err },
+@@ -3339,6 +3346,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+                     }) {
+                         self.addGlyph(
+                             @intCast(x),
++                            vx,
+                             @intCast(y),
+                             state.cols,
+                             cells_raw,
+@@ -3357,7 +3365,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+ 
+                 // Finally, draw a strikethrough if necessary.
+                 if (style.flags.strikethrough) self.addStrikethrough(
+-                    @intCast(x),
++                    vx,
+                     @intCast(y),
+                     fg,
+                     alpha,
+@@ -3477,6 +3485,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+         fn addGlyph(
+             self: *Self,
+             x: terminal.size.CellCountInt,
++            grid_x: terminal.size.CellCountInt,
+             y: terminal.size.CellCountInt,
+             cols: usize,
+             cell_raws: []const terminal.page.Cell,
+@@ -3525,7 +3534,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+                     .text => .grayscale,
+                 },
+                 .bools = .{ .no_min_contrast = noMinContrast(cp) },
+-                .grid_pos = .{ @intCast(x), @intCast(y) },
++                .grid_pos = .{ @intCast(grid_x), @intCast(y) },
+                 .color = .{ color.r, color.g, color.b, alpha },
+                 .glyph_pos = .{ render.glyph.atlas_x, render.glyph.atlas_y },
+                 .glyph_size = .{ render.glyph.width, render.glyph.height },
+-- 
+2.54.0 (Apple Git-157)
+
