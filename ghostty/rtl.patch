@@ -1,54 +1,102 @@
-From c0cc5843fee6a26f91dadd443b4e5791d73e7904 Mon Sep 17 00:00:00 2001
-From: Daniel Amram <danielamram0@gmail.com>
-Date: Tue, 15 Dec 2026 11:30:25 +0200
-Subject: [PATCH] renderer: display-only RTL reordering per row
-
-Hebrew/Arabic runs are drawn right to left; numbers inside them keep
-their order; neutrals between RTL runs join them. Rows without RTL text
-take a fast path with no allocation.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_012bYXz3dRfSB5VofVhq26bU
----
- src/renderer.zig         |   1 +
- src/renderer/bidi.zig    | 132 +++++++++++++++++++++++++++++++++++++++
- src/renderer/generic.zig |  19 ++++--
- 3 files changed, 147 insertions(+), 5 deletions(-)
- create mode 100644 src/renderer/bidi.zig
-
-diff --git a/src/renderer.zig b/src/renderer.zig
-index b5ba2c3..b39a6a3 100644
---- a/src/renderer.zig
-+++ b/src/renderer.zig
-@@ -66,4 +66,5 @@ test {
-     _ = size;
-     _ = Thread;
-     _ = State;
-+    _ = @import("renderer/bidi.zig");
+diff --git a/src/Surface.zig b/src/Surface.zig
+index 369bb23..3f05745 100644
+--- a/src/Surface.zig
++++ b/src/Surface.zig
+@@ -1255,11 +1255,11 @@ fn selectionScrollTick(self: *Surface) !void {
+     }
+ 
+     const pos = try self.rt_surface.getCursorPos();
+-    const pos_vp = self.posToViewport(pos.x, pos.y);
+ 
+     // We need our locked state for the remainder
+     self.renderer_state.mutex.lockUncancelable(global.io());
+     defer self.renderer_state.mutex.unlock(global.io());
++    const pos_vp = self.posToViewport(pos.x, pos.y);
+     const t: *terminal.Terminal = self.renderer_state.terminal;
+ 
+     const selection = self.mouse.selection_gesture.autoscrollTick(t, .{
+@@ -4889,11 +4889,27 @@ pub fn colorSchemeCallback(self: *Surface, scheme: apprt.ColorScheme) !void {
+     self.queueIo(.{ .color_scheme_report = .{ .force = false } }, .unlocked);
  }
-diff --git a/src/renderer/bidi.zig b/src/renderer/bidi.zig
+ 
++/// Requires the renderer state mutex is held.
+ pub fn posToViewport(self: Surface, xpos: f64, ypos: f64) terminal.point.Coordinate {
+     // Get our grid cell
+     const coord: rendererpkg.Coordinate = .{ .surface = .{ .x = xpos, .y = ypos } };
+     const grid = coord.convert(.grid, self.size).grid;
+-    return .{ .x = grid.x, .y = grid.y };
++    return .{ .x = self.logicalX(grid.x, grid.y), .y = grid.y };
++}
++
++/// The logical column of the cell drawn at visual column `x` of viewport
++/// row `y`. They differ only in rows with RTL text (see `font.bidi`).
++///
++/// Requires the renderer state mutex is held.
++fn logicalX(self: Surface, x: terminal.size.CellCountInt, y: u32) terminal.size.CellCountInt {
++    const screen: *terminal.Screen = self.renderer_state.terminal.screens.active;
++    const pin = screen.pages.pin(.{ .viewport = .{ .y = y } }) orelse return x;
++    const cells = pin.cells(.all);
++    if (x >= cells.len) return x;
++    const resolved = font.bidi.resolve(self.alloc, cells) catch return x;
++    const row = resolved orelse return x;
++    defer row.deinit(self.alloc);
++    return row.logical[x];
+ }
+ 
+ /// Scroll to the bottom of the viewport.
+diff --git a/src/font/bidi.zig b/src/font/bidi.zig
 new file mode 100644
-index 0000000..eb9e4c7
+index 0000000..71b5649
 --- /dev/null
-+++ b/src/renderer/bidi.zig
-@@ -0,0 +1,132 @@
++++ b/src/font/bidi.zig
+@@ -0,0 +1,285 @@
 +//! Display-only bidirectional reordering for one terminal row.
 +//!
 +//! The terminal grid stays in logical order; this only computes where each
 +//! cell should be drawn so right-to-left text (Hebrew, Arabic) reads
-+//! correctly. It is a simplified Unicode Bidi Algorithm with a left-to-right
-+//! base direction: strong RTL letters get level 1, digits inside RTL text get
-+//! level 2 (so numbers keep their own order), neutrals between two RTL runs
-+//! join them, and everything else stays at level 0.
++//! correctly. It is a simplified Unicode Bidi Algorithm (UAX #9) with a
++//! left-to-right base direction:
++//!
++//! - RTL letters get level 1; digits inside RTL text get level 2, so numbers
++//!   keep their own order (W2, W7).
++//! - Separators between digits (`1.4.0`, `10:30`, `2026-12-15`) and number
++//!   signs next to digits (`50%`, `₪100`) join the number (W4, W5).
++//! - Other neutrals between two RTL sides join them (N1); the row edges
++//!   count as LTR.
++//!
++//! Terminal-specific choices: box-drawing characters, wide cells and runs
++//! of two or more blanks are hard separators (treated as LTR), so table
++//! columns, TUI borders and side-by-side panes never swap places.
 +const std = @import("std");
 +const terminal = @import("../terminal/main.zig");
 +
 +const Cell = terminal.page.Cell;
 +const X = terminal.size.CellCountInt;
 +
-+const Class = enum { l, r, en, n };
++/// The resolved layout of one row. Free with `deinit`.
++pub const Row = struct {
++    /// Embedding level per logical column; odd levels are RTL.
++    levels: []u8,
++    /// Visual column of each logical column.
++    visual: []X,
++    /// Logical column drawn at each visual column.
++    logical: []X,
 +
-+fn isRtl(cp: u21) bool {
++    pub fn deinit(self: Row, alloc: std.mem.Allocator) void {
++        alloc.free(self.levels);
++        alloc.free(self.visual.ptr[0 .. self.visual.len * 2]);
++    }
++
++    /// True if the cell at logical column `x` is drawn right to left.
++    pub fn isRtl(self: Row, x: usize) bool {
++        return self.levels[x] & 1 == 1;
++    }
++};
++
++/// Unicode bidi classes, reduced to what a terminal row needs.
++const Class = enum(u8) { l, r, en, es, cs, et, ws, on };
++
++fn isRtlChar(cp: u21) bool {
 +    return (cp >= 0x0590 and cp <= 0x08FF) or
 +        (cp >= 0xFB1D and cp <= 0xFDFF) or
 +        (cp >= 0xFE70 and cp <= 0xFEFF) or
@@ -56,61 +104,101 @@ index 0000000..eb9e4c7
 +        (cp >= 0x1E800 and cp <= 0x1EFFF);
 +}
 +
-+fn isNeutral(cp: u21) bool {
-+    if (cp == 0) return true;
-+    if (cp < 0x80) return !std.ascii.isAlphanumeric(@intCast(cp));
-+    return (cp >= 0x00A0 and cp <= 0x00BF) or
-+        (cp >= 0x2000 and cp <= 0x2BFF) or
-+        (cp >= 0x3000 and cp <= 0x303F);
-+}
-+
 +fn classify(cell: Cell) Class {
 +    // Wide cells and their spacers must never be split or reversed.
 +    if (cell.wide != .narrow) return .l;
 +    const cp = cell.codepoint();
-+    if (cp >= '0' and cp <= '9') return .en;
-+    if (isRtl(cp)) return .r;
-+    if (isNeutral(cp)) return .n;
-+    return .l;
++    return switch (cp) {
++        0, ' ', '\t' => .ws,
++        '0'...'9', 0x0660...0x0669, 0x06F0...0x06F9 => .en,
++        '+', '-' => .es,
++        ',', '.', ':', '/', 0x00A0 => .cs,
++        '#', '$', '%', 0x00A2...0x00A5, 0x00B0, 0x2030, 0x20A0...0x20CF => .et,
++        // Box drawing and block elements: hard separators.
++        0x2500...0x259F => .l,
++        else => if (isRtlChar(cp))
++            .r
++        else if (cp < 0x80)
++            (if (std.ascii.isAlphabetic(@intCast(cp))) .l else .on)
++        else if ((cp >= 0x00A1 and cp <= 0x00BF) or
++            (cp >= 0x2000 and cp <= 0x2BFF) or
++            (cp >= 0x3000 and cp <= 0x303F))
++            .on
++        else
++            .l,
++    };
 +}
 +
-+/// Returns the visual column of each logical column (caller frees), or
-+/// null when the row has no RTL text.
-+pub fn visualMap(
-+    alloc: std.mem.Allocator,
-+    cells: []const Cell,
-+) !?[]X {
++/// Resolves the layout of a row, or returns null when the row has no RTL
++/// text (the common case, which costs one scan and no allocation).
++pub fn resolve(alloc: std.mem.Allocator, cells: []const Cell) !?Row {
++    for (cells) |c| {
++        if (c.wide == .narrow and isRtlChar(c.codepoint())) break;
++    } else return null;
++
 +    const len = cells.len;
-+    var has_rtl = false;
-+    for (cells) |c| if (c.wide == .narrow and isRtl(c.codepoint())) {
-+        has_rtl = true;
-+        break;
-+    };
-+    if (!has_rtl) return null;
-+
 +    const levels = try alloc.alloc(u8, len);
-+    defer alloc.free(levels);
++    errdefer alloc.free(levels);
++    const xs = try alloc.alloc(X, len * 2);
++    const visual = xs[0..len];
++    const logical = xs[len..];
 +
-+    // Strong and number levels. 255 marks a neutral, resolved below.
-+    var prev_strong: Class = .l;
-+    for (cells, 0..) |c, i| {
-+        switch (classify(c)) {
-+            .l => {
-+                levels[i] = 0;
-+                prev_strong = .l;
-+            },
-+            .r => {
-+                levels[i] = 1;
-+                prev_strong = .r;
-+            },
-+            .en => levels[i] = if (prev_strong == .r) 2 else 0,
-+            .n => levels[i] = 255,
++    // `levels` first holds classes, then resolved levels.
++    const classes: []Class = @ptrCast(levels);
++    for (cells, classes) |c, *k| k.* = classify(c);
++
++    // Two or more blanks in a row separate columns or panes.
++    var i: usize = 0;
++    while (i < len) {
++        if (classes[i] != .ws) {
++            i += 1;
++            continue;
 +        }
++        var j = i;
++        while (j < len and classes[j] == .ws) j += 1;
++        if (j - i >= 2) @memset(classes[i..j], .l);
++        i = j;
 +    }
 +
-+    // Neutrals take level 1 only between two RTL sides (numbers in RTL
-+    // text count as RTL); the row edges count as LTR.
-+    var i: usize = 0;
++    // W4: a single separator between two digits joins the number.
++    for (1..len -| 1) |k| {
++        if ((classes[k] == .es or classes[k] == .cs) and
++            classes[k - 1] == .en and classes[k + 1] == .en) classes[k] = .en;
++    }
++    // W5: number signs next to digits join the number.
++    i = 0;
++    while (i < len) {
++        if (classes[i] != .et) {
++            i += 1;
++            continue;
++        }
++        var j = i;
++        while (j < len and classes[j] == .et) j += 1;
++        if ((i > 0 and classes[i - 1] == .en) or (j < len and classes[j] == .en))
++            @memset(classes[i..j], .en);
++        i = j;
++    }
++
++    // W2, W7, I1, I2: strong and number levels. 255 marks a neutral (W6).
++    var prev_rtl = false;
++    for (classes, levels) |k, *lvl| {
++        lvl.* = switch (k) {
++            .l => l: {
++                prev_rtl = false;
++                break :l 0;
++            },
++            .r => r: {
++                prev_rtl = true;
++                break :r 1;
++            },
++            .en => if (prev_rtl) 2 else 0,
++            .es, .cs, .et, .ws, .on => 255,
++        };
++    }
++
++    // N1, N2: neutrals take level 1 only between two RTL sides (numbers in
++    // RTL text count as RTL); the row edges count as LTR.
++    i = 0;
 +    while (i < len) {
 +        if (levels[i] != 255) {
 +            i += 1;
@@ -120,15 +208,12 @@ index 0000000..eb9e4c7
 +        while (j < len and levels[j] == 255) j += 1;
 +        const before_rtl = i > 0 and levels[i - 1] >= 1;
 +        const after_rtl = j < len and levels[j] >= 1;
-+        const lvl: u8 = if (before_rtl and after_rtl) 1 else 0;
-+        @memset(levels[i..j], lvl);
++        @memset(levels[i..j], if (before_rtl and after_rtl) 1 else 0);
 +        i = j;
 +    }
 +
-+    // Reverse every run at level >= 2, then every run at level >= 1.
-+    const order = try alloc.alloc(X, len);
-+    defer alloc.free(order);
-+    for (order, 0..) |*o, k| o.* = @intCast(k);
++    // L2: reverse every run at level >= 2, then every run at level >= 1.
++    for (logical, 0..) |*o, k| o.* = @intCast(k);
 +    var lvl: u8 = 2;
 +    while (lvl >= 1) : (lvl -= 1) {
 +        i = 0;
@@ -139,64 +224,256 @@ index 0000000..eb9e4c7
 +            }
 +            var j = i;
 +            while (j < len and levels[j] >= lvl) j += 1;
-+            std.mem.reverse(X, order[i..j]);
++            std.mem.reverse(X, logical[i..j]);
 +            i = j;
 +        }
 +    }
++    for (logical, 0..) |l, v| visual[l] = @intCast(v);
 +
-+    const out = try alloc.alloc(X, len);
-+    for (order, 0..) |logical, visual| out[logical] = @intCast(visual);
-+    return out;
++    return .{ .levels = levels, .visual = visual, .logical = logical };
 +}
 +
-+test "hebrew words reverse, latin and numbers keep order" {
-+    const testing = std.testing;
-+    const str = "ab \u{05E9}\u{05DC} 12 \u{05DD} cd";
-+    var cells: [32]Cell = undefined;
++/// L4: the glyph to draw for `cp` in right-to-left text.
++pub fn mirror(cp: u21) u21 {
++    return switch (cp) {
++        '(' => ')',
++        ')' => '(',
++        '[' => ']',
++        ']' => '[',
++        '{' => '}',
++        '}' => '{',
++        '<' => '>',
++        '>' => '<',
++        0x00AB => 0x00BB,
++        0x00BB => 0x00AB,
++        0x2039 => 0x203A,
++        0x203A => 0x2039,
++        else => cp,
++    };
++}
++
++fn testCells(buf: []Cell, str: []const u8) ![]Cell {
 +    var n: usize = 0;
 +    var it = (try std.unicode.Utf8View.init(str)).iterator();
-+    while (it.nextCodepoint()) |cp| : (n += 1) cells[n] = .init(cp);
-+
-+    const out = (try visualMap(testing.allocator, cells[0..n])).?;
-+    defer testing.allocator.free(out);
-+    // logical: a b _ ש ל _ 1 2 _ ם _ c d
-+    // visual:  a b _ ם _ 1 2 _ ל ש _ c d
-+    const want = [_]X{ 0, 1, 2, 9, 8, 7, 5, 6, 4, 3, 10, 11, 12 };
-+    try testing.expectEqualSlices(X, &want, out);
++    while (it.nextCodepoint()) |cp| : (n += 1) buf[n] = .init(cp);
++    return buf[0..n];
 +}
++
++/// Draws `cells` in visual order, without mirroring.
++fn testVisual(buf: []u8, cells: []const Cell, row: ?Row) ![]const u8 {
++    var w: std.Io.Writer = .fixed(buf);
++    for (0..cells.len) |v| {
++        const l = if (row) |r| r.logical[v] else v;
++        var cp_buf: [4]u8 = undefined;
++        const n = try std.unicode.utf8Encode(cells[l].codepoint(), &cp_buf);
++        try w.writeAll(cp_buf[0..n]);
++    }
++    return w.buffered();
++}
++
++test "bidi matches UAX #9 on terminal text" {
++    const testing = std.testing;
++    // Expected output from python-bidi (base direction LTR, no mirroring).
++    const cases = [_][2][]const u8{
++        .{ "ab שלום 12 עולם cd", "ab םלוע 12 םולש cd" },
++        .{ "גרסה 1.4.0 יצאה", "האצי 1.4.0 הסרג" },
++        .{ "בשעה 10:30 בבוקר", "רקובב 10:30 העשב" },
++        .{ "תאריך 2026-12-15 היום", "םויה 2026-12-15 ךיראת" },
++        .{ "הנחה של 50% היום", "םויה 50% לש החנה" },
++        .{ "שלום (עולם) טוב", "בוט )םלוע( םולש" },
++        .{ "א -> ב", "ב >- א" },
++        .{ "הקובץ src/main.ts עודכן", "ץבוקה src/main.ts ןכדוע" },
++        .{ "יש לי 25 תפוחים ו-3 בננות.", "תוננב 3-ו םיחופת 25 יל שי." },
++        .{ "מחיר ₪100 בלבד", "דבלב ₪100 ריחמ" },
++        .{ "1. שלום עולם", "1. םלוע םולש" },
++    };
++    for (cases) |c| {
++        var cells_buf: [64]Cell = undefined;
++        const cells = try testCells(&cells_buf, c[0]);
++        const row = (try resolve(testing.allocator, cells)).?;
++        defer row.deinit(testing.allocator);
++        var out: [256]u8 = undefined;
++        try testing.expectEqualStrings(c[1], try testVisual(&out, cells, row));
++        for (row.logical, 0..) |l, v| try testing.expectEqual(v, row.visual[l]);
++    }
++}
++
++test "bidi keeps table columns and wide cells in place" {
++    const testing = std.testing;
++    const cases = [_][2][]const u8{
++        .{ "│ שם │ 42 │ עיר │", "│ םש │ 42 │ ריע │" },
++        .{ "שלום  עולם", "םולש  םלוע" },
++    };
++    for (cases) |c| {
++        var cells_buf: [64]Cell = undefined;
++        const cells = try testCells(&cells_buf, c[0]);
++        const row = (try resolve(testing.allocator, cells)).?;
++        defer row.deinit(testing.allocator);
++        var out: [256]u8 = undefined;
++        try testing.expectEqualStrings(c[1], try testVisual(&out, cells, row));
++    }
++
++    // A wide cell between Hebrew words stays put with its spacer.
++    var cells_buf: [16]Cell = undefined;
++    const cells = try testCells(&cells_buf, "אב 中_ גד");
++    cells[3].wide = .wide;
++    cells[4] = .{ .wide = .spacer_tail };
++    const row = (try resolve(testing.allocator, cells)).?;
++    defer row.deinit(testing.allocator);
++    try testing.expectEqual(3, row.visual[3]);
++    try testing.expectEqual(4, row.visual[4]);
++}
++
++test "bidi skips rows without RTL text" {
++    var cells_buf: [64]Cell = undefined;
++    const cells = try testCells(&cells_buf, "plain English (1.4.0) -> ok");
++    try std.testing.expectEqual(null, try resolve(std.testing.allocator, cells));
++}
++
++test "bidi mirrors brackets" {
++    try std.testing.expectEqual(')', mirror('('));
++    try std.testing.expectEqual('<', mirror('>'));
++    try std.testing.expectEqual('a', mirror('a'));
++}
+diff --git a/src/font/main.zig b/src/font/main.zig
+index 0c218bb..07b7155 100644
+--- a/src/font/main.zig
++++ b/src/font/main.zig
+@@ -18,6 +18,7 @@ pub const Glyph = @import("Glyph.zig");
+ pub const glyf_rasterize = @import("glyf_rasterize.zig");
+ pub const Metrics = @import("Metrics.zig");
+ pub const opentype = @import("opentype.zig");
++pub const bidi = @import("bidi.zig");
+ pub const shape = @import("shape.zig");
+ pub const Shaper = shape.Shaper;
+ pub const ShaperCache = shape.Cache;
+diff --git a/src/font/shape.zig b/src/font/shape.zig
+index bc19c1f..6657eee 100644
+--- a/src/font/shape.zig
++++ b/src/font/shape.zig
+@@ -84,6 +84,12 @@ pub const RunOptions = struct {
+     /// null.
+     cursor_x: ?usize = null,
+ 
++    /// Bidi embedding levels for the row (see `font.bidi`), or null if the
++    /// row has no RTL text. Each RTL cell is shaped on its own, so no
++    /// ligature spans cells that are drawn in reverse, and mirrored
++    /// characters such as brackets are swapped.
++    bidi_levels: ?[]const u8 = null,
++
+     /// Apply the font break configuration to the run.
+     pub fn applyBreakConfig(
+         self: *RunOptions,
+diff --git a/src/font/shaper/run.zig b/src/font/shaper/run.zig
+index 9f33ba3..23e1b62 100644
+--- a/src/font/shaper/run.zig
++++ b/src/font/shaper/run.zig
+@@ -106,6 +106,13 @@ pub const RunIterator = struct {
+                 .spacer_head, .spacer_tail => continue,
+             }
+ 
++            // Each RTL cell is its own run: its neighbours are drawn in
++            // reverse order, so they must not form ligatures.
++            if (self.opts.bidi_levels) |levels| {
++                if (j > self.i and j < levels.len and
++                    (levels[j] & 1 == 1 or levels[j - 1] & 1 == 1)) break;
++            }
++
+             // If our cell attributes are changing, then we split the run.
+             // This prevents a single glyph for ">=" to be rendered with
+             // one color when the two components have different styling.
+@@ -267,10 +274,15 @@ pub const RunIterator = struct {
+                 continue;
+             }
+ 
+-            // Add all the codepoints for our grapheme
++            // Add all the codepoints for our grapheme. RTL cells draw the
++            // mirrored form of characters such as brackets.
++            const base_cp: u21 = if (cell.codepoint() == 0) ' ' else cell.codepoint();
+             try self.addCodepoint(
+                 &hasher,
+-                if (cell.codepoint() == 0) ' ' else cell.codepoint(),
++                if (self.opts.bidi_levels) |levels|
++                    (if (j < levels.len and levels[j] & 1 == 1) font.bidi.mirror(base_cp) else base_cp)
++                else
++                    base_cp,
+                 @intCast(cluster),
+             );
+             if (cell.hasGrapheme()) {
 diff --git a/src/renderer/generic.zig b/src/renderer/generic.zig
-index df70aa3..998dae2 100644
+index df70aa3..7cf03f8 100644
 --- a/src/renderer/generic.zig
 +++ b/src/renderer/generic.zig
-@@ -14,6 +14,7 @@ const math = @import("../math.zig");
- const Surface = @import("../Surface.zig");
- const link = @import("link.zig");
- const cellpkg = @import("cell.zig");
-+const bidi = @import("bidi.zig");
- const noMinContrast = cellpkg.noMinContrast;
- const constraintWidth = cellpkg.constraintWidth;
- const isCovering = cellpkg.isCovering;
-@@ -2985,6 +2986,11 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+@@ -2769,10 +2769,10 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+                 // If the cursor isn't visible on the viewport, don't show
+                 // a cursor. Otherwise, get our cursor cell, because we may
+                 // need it for styling.
+-                const cursor_vp = state.cursor.viewport orelse break :cursor;
++                const cursor_logical = state.cursor.viewport orelse break :cursor;
+                 const cursor_style: terminal.Style = cursor_style: {
+                     const cells = state.row_data.items(.cells);
+-                    const cell = cells[cursor_vp.y].get(cursor_vp.x);
++                    const cell = cells[cursor_logical.y].get(cursor_logical.x);
+                     break :cursor_style if (cell.raw.hasStyling())
+                         cell.style
+                     else
+@@ -2782,6 +2782,20 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+                 // If we have preedit text, we don't setup a cursor
+                 if (preedit != null) break :cursor;
+ 
++                // Draw the cursor where its cell is drawn: RTL text on the
++                // cursor's row is drawn in reverse.
++                var cursor_state = state.cursor;
++                const cursor_vp = &cursor_state.viewport.?;
++                bidi: {
++                    const cursor_row = state.row_data.items(.cells)[cursor_vp.y].slice().items(.raw);
++                    const len = @min(cursor_row.len, self.cells.size.columns);
++                    if (cursor_vp.x >= len) break :bidi;
++                    const resolved = font.bidi.resolve(self.alloc, cursor_row[0..len]) catch break :bidi;
++                    const row = resolved orelse break :bidi;
++                    defer row.deinit(self.alloc);
++                    cursor_vp.x = row.visual[cursor_vp.x];
++                }
++
+                 // If there isn't a cursor visual style requested then
+                 // we don't render a cursor.
+                 const style = cursor_style_ orelse break :cursor;
+@@ -2826,7 +2840,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+                 };
+ 
+                 self.addCursor(
+-                    &state.cursor,
++                    &cursor_state,
+                     style,
+                     cursor_color,
+                 );
+@@ -2985,6 +2999,17 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
                  },
              };
              run_iter_opts.applyBreakConfig(self.config.font_shaping_break);
 +
-+            // Visual column for each logical column, so RTL text is drawn
-+            // right to left. Null when the row has no RTL text.
-+            const vmap = try bidi.visualMap(self.alloc, cells_raw[0..cells_len]);
-+            defer if (vmap) |m| self.alloc.free(m);
++            // Where each cell is drawn, so RTL text reads right to left.
++            // Null when the row has no RTL text.
++            // The preedit row is left alone: preedit text is drawn at
++            // logical columns on top of it.
++            const bidi_row = if (preedit_range != null and preedit_range.?.y == y)
++                null
++            else
++                try font.bidi.resolve(self.alloc, cells_raw[0..cells_len]);
++            defer if (bidi_row) |r| r.deinit(self.alloc);
++            if (bidi_row) |r| run_iter_opts.bidi_levels = r.levels;
              var run_iter = self.font_shaper.runIterator(run_iter_opts);
              var shaper_run: ?font.shape.TextRun = try run_iter.next(self.alloc);
              var shaper_cells: ?[]const font.shape.Cell = null;
-@@ -3058,6 +3064,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+@@ -3058,6 +3083,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
                  }
  
                  const wide = cell.wide;
-+                const vx: terminal.size.CellCountInt = if (vmap) |m| m[x] else @intCast(x);
++                const vx: terminal.size.CellCountInt = if (bidi_row) |r| r.visual[x] else @intCast(x);
                  const style: terminal.Style = if (cell.hasStyling())
                      managed_style.*
                  else
-@@ -3225,7 +3232,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+@@ -3225,7 +3251,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
                          break :bg_alpha 0;
                      };
  
@@ -205,7 +482,7 @@ index df70aa3..998dae2 100644
                          rgb.r, rgb.g, rgb.b, bg_alpha,
                      };
                  }
-@@ -3262,7 +3269,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+@@ -3262,7 +3288,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
                  // This improves readability when a colored underline is used
                  // which intersects parts of the text (descenders).
                  if (underline != .none) self.addUnderline(
@@ -214,7 +491,7 @@ index df70aa3..998dae2 100644
                      @intCast(y),
                      underline,
                      style.underlineColor(&state.colors.palette) orelse fg,
-@@ -3274,7 +3281,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+@@ -3274,7 +3300,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
                      );
                  };
  
@@ -223,7 +500,7 @@ index df70aa3..998dae2 100644
                      log.warn(
                          "error adding overline to cell, will be invalid x={} y={}, err={}",
                          .{ x, y, err },
-@@ -3339,6 +3346,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+@@ -3339,6 +3365,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
                      }) {
                          self.addGlyph(
                              @intCast(x),
@@ -231,7 +508,7 @@ index df70aa3..998dae2 100644
                              @intCast(y),
                              state.cols,
                              cells_raw,
-@@ -3357,7 +3365,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+@@ -3357,7 +3384,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
  
                  // Finally, draw a strikethrough if necessary.
                  if (style.flags.strikethrough) self.addStrikethrough(
@@ -240,7 +517,7 @@ index df70aa3..998dae2 100644
                      @intCast(y),
                      fg,
                      alpha,
-@@ -3477,6 +3485,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+@@ -3477,6 +3504,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
          fn addGlyph(
              self: *Self,
              x: terminal.size.CellCountInt,
@@ -248,7 +525,7 @@ index df70aa3..998dae2 100644
              y: terminal.size.CellCountInt,
              cols: usize,
              cell_raws: []const terminal.page.Cell,
-@@ -3525,7 +3534,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+@@ -3525,7 +3553,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
                      .text => .grayscale,
                  },
                  .bools = .{ .no_min_contrast = noMinContrast(cp) },
@@ -257,6 +534,3 @@ index df70aa3..998dae2 100644
                  .color = .{ color.r, color.g, color.b, alpha },
                  .glyph_pos = .{ render.glyph.atlas_x, render.glyph.atlas_y },
                  .glyph_size = .{ render.glyph.width, render.glyph.height },
--- 
-2.54.0 (Apple Git-157)
-
