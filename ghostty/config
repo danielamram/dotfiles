@@ -3,7 +3,7 @@
 # Reload after editing: cmd-shift-,
 
 # --- Look (carried over from the iTerm2 profile) ---
-font-size = 15
+font-size = 16
 # Hebrew falls back to Courier New (thin, typewriter). Cousine is monospace
 # with Hebrew (even letter gaps) and matches JetBrains Mono's weight
 # (brew cask font-cousine; IBM Plex Sans Hebrew left uneven gaps).
