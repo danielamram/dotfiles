@@ -2,6 +2,7 @@ tap "crmne/tap"
 tap "danielamram/tap", trusted: true
 tap "meta/fb", "https://github.com/meta/homebrew-fb.git"
 tap "saffsanity/sill"
+tap "schpet/tap"
 # Command-line tool for downloading APK files from various sources
 brew "apkeep"
 # Image format providing lossless and lossy compression for web images
@@ -100,6 +101,8 @@ brew "zoxide"
 brew "zsh-autosuggestions"
 # Fish shell like syntax highlighting for zsh
 brew "zsh-syntax-highlighting"
+# Work with Linear issues, projects and teams from the command line
+brew "schpet/tap/linear", trusted: true
 # Enable Windows-like alt-tab
 cask "alt-tab"
 # Command-line tools for building and debugging Android apps
@@ -161,9 +164,5 @@ uv "earshot[listen]", source: "git+https://github.com/Leonxlnx/earshot"
 uv "mlx-vlm"
 uv "notebooklm-py[browser,headless]"
 uv "osxphotos"
-uv "whatsapp-chat-exporter", with: ["iphone-backup-decrypt git+https://github.com/KnugiHK/iphone_backup_decrypt"]
+uv "whatsapp-chat-exporter", with: ["iphone-backup-decrypt @ git+https://github.com/KnugiHK/iphone_backup_decrypt"]
 npm "corepack"
-npm "nx"
-npm "openclaw"
-npm "tsx"
-npm "vercel"
