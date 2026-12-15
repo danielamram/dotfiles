@@ -31,6 +31,8 @@ brew "cocoapods"
 brew "direnv"
 # Modern, maintained replacement for ls
 brew "eza"
+# Easiest way to build and release mobile apps
+brew "fastlane"
 # Simple, fast and user-friendly alternative to find
 brew "fd"
 # Play, record, convert, and stream many audio and video codecs
