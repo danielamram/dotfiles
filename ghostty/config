@@ -4,6 +4,9 @@
 
 # --- Look (carried over from the iTerm2 profile) ---
 font-size = 15
+# Hebrew falls back to Courier New (thin, typewriter). IBM Plex Sans Hebrew
+# matches JetBrains Mono's weight (brew cask font-ibm-plex-sans-hebrew).
+font-codepoint-map = U+0590-U+05FF,U+FB1D-U+FB4F=IBM Plex Sans Hebrew
 adjust-cell-height = 15%
 cursor-style = bar
 cursor-style-blink = true

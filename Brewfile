@@ -92,6 +92,8 @@ brew "xcodegen"
 brew "yq"
 # Feature-rich command-line audio/video downloader
 brew "yt-dlp"
+# Programming language designed for robustness, optimality, and clarity
+brew "zig"
 # Shell extension to navigate your filesystem faster
 brew "zoxide"
 # Fish-like fast/unobtrusive autosuggestions for zsh
@@ -112,6 +114,8 @@ cask "betterdisplay"
 cask "bruno"
 # OpenAI's coding agent that runs in your terminal
 cask "codex"
+# Neo-grotesque sans serif typeface for Hebrew and Latin
+cask "font-ibm-plex-sans-hebrew"
 # Set of tools to manage resources and applications hosted on Google Cloud
 cask "gcloud-cli"
 # Terminal emulator that uses platform-native UI and GPU acceleration
@@ -153,6 +157,7 @@ uv "cli-anything-blender"
 uv "cli-anything-hub"
 uv "earshot[listen]", source: "git+https://github.com/Leonxlnx/earshot"
 uv "mlx-vlm"
+uv "notebooklm-py[browser,headless]"
 uv "osxphotos"
 uv "whatsapp-chat-exporter", with: ["iphone-backup-decrypt git+https://github.com/KnugiHK/iphone_backup_decrypt"]
 npm "corepack"
