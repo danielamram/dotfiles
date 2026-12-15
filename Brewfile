@@ -114,8 +114,8 @@ cask "betterdisplay"
 cask "bruno"
 # OpenAI's coding agent that runs in your terminal
 cask "codex"
-# Neo-grotesque sans serif typeface for Hebrew and Latin
-cask "font-ibm-plex-sans-hebrew"
+# Monospaced typeface for Latin, Greek and Cyrillic
+cask "font-cousine"
 # Set of tools to manage resources and applications hosted on Google Cloud
 cask "gcloud-cli"
 # Terminal emulator that uses platform-native UI and GPU acceleration
