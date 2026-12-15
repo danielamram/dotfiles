@@ -57,6 +57,6 @@ window-save-state = always
 # --- Hebrew / RTL ---
 # /Applications/Ghostty.app is a local build with display-only RTL reordering
 # (patch: ~/dotfiles/ghostty/rtl.patch). Auto-update would replace it with the
-# official build, so it is off. On a new release run ~/dotfiles/ghostty/update.sh
+# official build, so it is off. launchd runs ~/dotfiles/ghostty/update.sh Mondays 09:00 (update-cron.sh; copy the plist to ~/Library/LaunchAgents); or run it by hand
 # (patch, test, build, install, sign). Old builds: ~/Applications/ghostty-backups.noindex.
 auto-update = off
