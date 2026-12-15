@@ -1,6 +1,7 @@
 tap "crmne/tap"
 tap "danielamram/tap", trusted: true
-tap "meta/fb", "https://github.com/meta/homebrew-fb.git"
+tap "facebook/fb", "https://github.com/meta/homebrew-fb.git"
+tap "meta/fb", "https://github.com/meta/homebrew-fb.git", trusted: { formulae: ["idb-companion"] }
 tap "saffsanity/sill"
 tap "schpet/tap"
 # Command-line tool for downloading APK files from various sources
@@ -103,6 +104,8 @@ brew "zoxide"
 brew "zsh-autosuggestions"
 # Fish shell like syntax highlighting for zsh
 brew "zsh-syntax-highlighting"
+# Companion server for automating iOS Simulators
+brew "facebook/fb/idb-companion"
 # Work with Linear issues, projects and teams from the command line
 brew "schpet/tap/linear", trusted: true
 # Enable Windows-like alt-tab
@@ -163,6 +166,7 @@ cargo "tokmeter"
 uv "cli-anything-blender"
 uv "cli-anything-hub"
 uv "earshot[listen]", source: "git+https://github.com/Leonxlnx/earshot"
+uv "fb-idb"
 uv "mlx-vlm"
 uv "notebooklm-py[browser,headless]"
 uv "osxphotos"
