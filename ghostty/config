@@ -49,3 +49,10 @@ notify-on-command-finish-after = 30s
 
 # Reopen windows, tabs and splits after quitting
 window-save-state = always
+
+# --- Hebrew / RTL ---
+# /Applications/Ghostty.app is a local build with display-only RTL reordering
+# (source ~/dev/ghostty-bidi, patch in src/renderer/bidi.zig). Auto-update
+# would replace it with the official build, so it is off; rebuild the patch
+# on each new Ghostty version. Official 1.4.0 kept in ~/Applications.
+auto-update = off
