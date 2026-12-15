@@ -122,6 +122,8 @@ cask "gcloud-cli"
 cask "ghostty"
 # 2D and 3D game engine
 cask "godot"
+# AI-powered notepad for meetings
+cask "granola"
 # Speech to text application
 cask "handy"
 # Free and open-source media player
