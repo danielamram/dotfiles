@@ -140,6 +140,8 @@ cask "iina"
 cask "iterm2"
 # Open-source screen recorder built with web technology
 cask "kap"
+# Open-source cross-platform alternative to AirDrop
+cask "localsend"
 # Reverse proxy, secure introspectable tunnels to localhost
 cask "ngrok"
 # Imaging utility to install operating systems to a microSD card
@@ -167,8 +169,10 @@ uv "cli-anything-blender"
 uv "cli-anything-hub"
 uv "earshot[listen]", source: "git+https://github.com/Leonxlnx/earshot"
 uv "fb-idb"
+uv "frida-tools"
+uv "mitmproxy"
 uv "mlx-vlm"
 uv "notebooklm-py[browser,headless]"
 uv "osxphotos"
+uv "reflutter"
 uv "whatsapp-chat-exporter", with: ["iphone-backup-decrypt @ git+https://github.com/KnugiHK/iphone_backup_decrypt"]
-npm "corepack"
