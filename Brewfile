@@ -1,3 +1,4 @@
+tap "anthropics/tap"
 tap "crmne/tap"
 tap "danielamram/tap", trusted: true
 tap "facebook/fb", "https://github.com/meta/homebrew-fb.git"
@@ -114,6 +115,8 @@ cask "alt-tab"
 cask "android-commandlinetools"
 # Android SDK component
 cask "android-platform-tools"
+# CLI for the Claude Platform
+cask "anthropics/tap/ant", trusted: true
 # Application uninstaller
 cask "appcleaner"
 # Display management tool
