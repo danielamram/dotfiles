@@ -1,4 +1,5 @@
 tap "anthropics/tap"
+tap "cameroncooke/axe"
 tap "crmne/tap"
 tap "danielamram/tap", trusted: true
 tap "facebook/fb", "https://github.com/meta/homebrew-fb.git"
@@ -105,6 +106,8 @@ brew "zoxide"
 brew "zsh-autosuggestions"
 # Fish shell like syntax highlighting for zsh
 brew "zsh-syntax-highlighting"
+# CLI tool for interacting with iOS Simulators via accessibility and HID APIs
+brew "cameroncooke/axe/axe", trusted: true
 # Companion server for automating iOS Simulators
 brew "facebook/fb/idb-companion"
 # Work with Linear issues, projects and teams from the command line
@@ -179,3 +182,8 @@ uv "notebooklm-py[browser,headless]"
 uv "osxphotos"
 uv "reflutter"
 uv "whatsapp-chat-exporter", with: ["iphone-backup-decrypt @ git+https://github.com/KnugiHK/iphone_backup_decrypt"]
+npm "corepack"
+npm "nx"
+npm "openclaw"
+npm "tsx"
+npm "vercel"
