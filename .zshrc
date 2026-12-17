@@ -100,6 +100,10 @@ killport() { lsof -ti:$1 | xargs kill -9 }
 # Other
 alias claude-mem='$HOME/.bun/bin/bun "$HOME/.claude/plugins/marketplaces/thedotmack/plugin/scripts/worker-service.cjs"'
 
+# Two Claude Code accounts, each with its own config folder
+alias claude1='CLAUDE_CONFIG_DIR=$HOME/.claude claude'
+alias claude2='CLAUDE_CONFIG_DIR=$HOME/.claude-account2 claude'
+
 # =====================================
 # Git Prompt
 # =====================================
