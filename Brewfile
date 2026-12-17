@@ -2,8 +2,7 @@ tap "anthropics/tap"
 tap "cameroncooke/axe"
 tap "crmne/tap"
 tap "danielamram/tap", trusted: true
-tap "facebook/fb", "https://github.com/meta/homebrew-fb.git"
-tap "meta/fb", "https://github.com/meta/homebrew-fb.git", trusted: { formulae: ["idb-companion"] }
+tap "meta/fb", "https://github.com/meta/homebrew-fb.git"
 tap "saffsanity/sill"
 tap "schpet/tap"
 # Command-line tool for downloading APK files from various sources
@@ -108,8 +107,6 @@ brew "zsh-autosuggestions"
 brew "zsh-syntax-highlighting"
 # CLI tool for interacting with iOS Simulators via accessibility and HID APIs
 brew "cameroncooke/axe/axe", trusted: true
-# Companion server for automating iOS Simulators
-brew "facebook/fb/idb-companion"
 # Work with Linear issues, projects and teams from the command line
 brew "schpet/tap/linear", trusted: true
 # Enable Windows-like alt-tab
@@ -174,7 +171,6 @@ cargo "tokmeter"
 uv "cli-anything-blender"
 uv "cli-anything-hub"
 uv "earshot[listen]", source: "git+https://github.com/Leonxlnx/earshot"
-uv "fb-idb"
 uv "frida-tools"
 uv "mitmproxy"
 uv "mlx-vlm"
