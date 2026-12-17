@@ -101,8 +101,11 @@ killport() { lsof -ti:$1 | xargs kill -9 }
 alias claude-mem='$HOME/.bun/bin/bun "$HOME/.claude/plugins/marketplaces/thedotmack/plugin/scripts/worker-service.cjs"'
 
 # Two Claude Code accounts, each with its own config folder
-alias claude1='CLAUDE_CONFIG_DIR=$HOME/.claude claude'
+alias claude1='env -u CLAUDE_CONFIG_DIR claude'
 alias claude2='CLAUDE_CONFIG_DIR=$HOME/.claude-account2 claude'
+# Plain `claude` picks the first account with limit left: main, claude2, then claude-aws
+# (~/.local/bin/claude-auto). Interactive shells only; scripts still get the real claude.
+alias claude='claude-auto'
 
 # =====================================
 # Git Prompt
