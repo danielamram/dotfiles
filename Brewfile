@@ -21,6 +21,8 @@ brew "awscli"
 brew "bat"
 # Resource monitor. C++ version and continuation of bashtop and bpytop
 brew "btop"
+# Command-line tool to manipulate Android App Bundles
+brew "bundletool"
 # Multi-platform, multi-architecture disassembly framework
 brew "capstone"
 # Cross-platform make
@@ -167,6 +169,7 @@ cask "crmne/tap/zapfast", trusted: true
 cask "zed"
 # OpenJDK distribution from Azul
 cask "zulu@17"
+cargo "fx"
 cargo "tokmeter"
 uv "cli-anything-blender"
 uv "cli-anything-hub"
