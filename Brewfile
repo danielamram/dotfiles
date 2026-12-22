@@ -165,8 +165,6 @@ cask "shottr"
 cask "saffsanity/sill/sill", trusted: true
 # System monitor for the menu bar
 cask "stats"
-# Command-line client for Steam
-cask "steamcmd"
 # JDK from the Eclipse Foundation (Adoptium)
 cask "temurin"
 # Open-source BitTorrent client
