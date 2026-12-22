@@ -111,6 +111,8 @@ brew "zsh-syntax-highlighting"
 brew "cameroncooke/axe/axe", trusted: true
 # Work with Linear issues, projects and teams from the command line
 brew "schpet/tap/linear", trusted: true
+# Sound and music editor
+cask "ableton-live-lite"
 # Enable Windows-like alt-tab
 cask "alt-tab"
 # Command-line tools for building and debugging Android apps
@@ -121,6 +123,8 @@ cask "android-platform-tools"
 cask "anthropics/tap/ant", trusted: true
 # Application uninstaller
 cask "appcleaner"
+# Installer and license activation for Arturia products
+cask "arturia-software-center"
 # Display management tool
 cask "betterdisplay"
 # Open source IDE for exploring and testing APIs
@@ -153,12 +157,16 @@ cask "ngrok"
 cask "raspberry-pi-imager"
 # Control your tools with a few keystrokes
 cask "raycast"
+# Digital audio production application
+cask "reaper"
 # Screenshot measurement and annotation tool
 cask "shottr"
 # Streams windows to an iPhone or iPad with touch, Pencil and keyboard control
 cask "saffsanity/sill/sill", trusted: true
 # System monitor for the menu bar
 cask "stats"
+# Command-line client for Steam
+cask "steamcmd"
 # JDK from the Eclipse Foundation (Adoptium)
 cask "temurin"
 # Open-source BitTorrent client
@@ -171,6 +179,7 @@ cask "zed"
 cask "zulu@17"
 cargo "fx"
 cargo "tokmeter"
+cargo "wasm-bindgen-cli"
 uv "cli-anything-blender"
 uv "cli-anything-hub"
 uv "earshot[listen]", source: "git+https://github.com/Leonxlnx/earshot"
