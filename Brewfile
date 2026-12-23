@@ -139,8 +139,6 @@ cask "font-cousine"
 cask "gcloud-cli"
 # Terminal emulator that uses platform-native UI and GPU acceleration
 cask "ghostty"
-# 2D and 3D game engine
-cask "godot"
 # AI-powered notepad for meetings
 cask "granola"
 # Speech to text application
