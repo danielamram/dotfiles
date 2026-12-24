@@ -83,6 +83,8 @@ brew "rclone"
 brew "ripgrep"
 # Extremely fast Python linter, written in Rust
 brew "ruff"
+# Used as a compiler wrapper and avoids compilation when possible
+brew "sccache"
 # Easily detect and prevent bugs and anti-patterns in your codebase
 brew "semgrep"
 # Static analysis and lint tool, for (ba)sh scripts

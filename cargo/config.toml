@@ -1,0 +1,4 @@
+# For every cargo on this Mac; ~/.cargo/config.toml links here.
+[build]
+# At most 6 compilers at once over all sessions, and libraries from a shared cache: rustc-slot.rs says how to build it.
+rustc-wrapper = "/Users/daniel/.cargo/bin/rustc-slot"
