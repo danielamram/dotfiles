@@ -171,12 +171,16 @@ cask "stats"
 cask "temurin"
 # Open-source BitTorrent client
 cask "transmission"
+# Management tool for Unity
+cask "unity-hub"
 # Native WhatsApp client
 cask "crmne/tap/zapfast", trusted: true
 # Multiplayer code editor
 cask "zed"
 # OpenJDK distribution from Azul
 cask "zulu@17"
+cargo "cargo-about"
+cargo "cargo-deny"
 cargo "fx"
 cargo "tokmeter"
 cargo "wasm-bindgen-cli"
